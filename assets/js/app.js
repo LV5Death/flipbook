@@ -531,7 +531,11 @@
     if (isZoomed) {
       setZoom(false);
     }
-    if (tocOpen && !isDockedTocMode()) {
+    if (isDockedTocMode()) {
+      if (!tocOpen) {
+        openToc(true);
+      }
+    } else if (tocOpen) {
       openToc(false);
     }
     if (currentIndex !== 0) {
