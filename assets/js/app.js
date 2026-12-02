@@ -7,6 +7,14 @@
   var LAST_INDEX = TOTAL_PAGES - 1;
   var PAGE_RATIO = DATA.pageWidth / DATA.pageHeight; // 6 / 7
   var ZOOM_SCALE = 1.85;
+  var IDLE_RESET_MS = (function () {
+    var m = /[?&]idle=(\d+)/.exec(window.location.search || '');
+    if (m && m[1]) {
+      var secs = Math.max(1, parseInt(m[1], 10) || 300);
+      return secs * 1000;
+    }
+    return 5 * 60 * 1000;
+  })();
 
   var stageViewport = document.getElementById('stage-viewport');
   var zoomLayer = document.getElementById('zoom-layer');
@@ -45,6 +53,8 @@
   var isSliding = false;
   var resizeTimer = null;
   var tocOpen = false;
+  var idleTimer = null;
+  var lastActivityAt = 0;
 
   function pad3(num) {
     var s = String(num);
@@ -517,10 +527,52 @@
     });
   }
 
+  function handleIdleTimeout() {
+    if (isZoomed) {
+      setZoom(false);
+    }
+    if (tocOpen && !isDockedTocMode()) {
+      openToc(false);
+    }
+    if (currentIndex !== 0) {
+      navigateToPage(0);
+    }
+  }
+
+  function resetIdleTimer(force) {
+    var now = Date.now();
+    if (!force && lastActivityAt && (now - lastActivityAt) < 500) {
+      return;
+    }
+    lastActivityAt = now;
+    if (idleTimer) {
+      window.clearTimeout(idleTimer);
+    }
+    idleTimer = window.setTimeout(handleIdleTimeout, IDLE_RESET_MS);
+  }
+
+  function bindIdleReset() {
+    var throttledEvents = ['mousemove', 'touchmove', 'wheel'];
+    var immediateEvents = ['mousedown', 'touchstart', 'keydown', 'click', 'input'];
+    var i;
+
+    for (i = 0; i < throttledEvents.length; i++) {
+      window.addEventListener(throttledEvents[i], function () {
+        resetIdleTimer(false);
+      }, { passive: true, capture: true });
+    }
+    for (i = 0; i < immediateEvents.length; i++) {
+      window.addEventListener(immediateEvents[i], function () {
+        resetIdleTimer(true);
+      }, { passive: true, capture: true });
+    }
+  }
+
   function boot() {
     buildTocDrawer();
     bindZoomPanEvents();
     bindControls();
+    bindIdleReset();
 
     // Open İçindekiler by default on desktop (>= 1024px) before measuring stage
     openToc(isDockedTocMode(), true);
@@ -541,9 +593,11 @@
         setZoom(false);
       }
       updateUI(idx);
+      resetIdleTimer(true);
     });
 
     updateUI(0);
+    resetIdleTimer(true);
   }
 
   if (document.readyState === 'loading') {
