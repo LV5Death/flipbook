@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="author" content="Tolga Güleç">
   <meta name="creator" content="Tolga Güleç">
+  <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#05070f">
   <title>Toyotetsu Türkiye — Sonsuza Dek Parlayan Yıldız (25. Yıl Kitabı)</title>
-  <meta name="description" content="Toyotetsu Türkiye 25. Yıl Kitabı — İnteraktif Dokunmatik Dijital Kitap">
+  <meta name="description" content="Toyotetsu Türkiye 25. Yıl Kitabı — İnteraktif 3D Dijital Kitap">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Toyotetsu Türkiye — Sonsuza Dek Parlayan Yıldız (25. Yıl Kitabı)">
-  <meta property="og:description" content="Toyotetsu Türkiye'nin 25 yıllık yolculuğunu sayfa çevirme deneyimiyle keşfedin.">
+  <meta property="og:description" content="Toyotetsu Türkiye'nin 25 yıllık yolculuğunu interaktif 3D sayfa çevirme deneyimiyle keşfedin.">
   <meta property="og:image" content="assets/img/og-cover.webp">
-  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="stylesheet" href="./assets/css/styles.css">
 </head>
 <body>
@@ -28,7 +29,7 @@
 
   <div id="cover-hint" class="cover-hint is-visible" aria-hidden="true">
     <span class="cover-hint-dot"></span>
-    <span>Kitabı açmak için kapağa dokunun veya sayfayı çevirin</span>
+    <span>Kitabı açmak için kapağa tıklayın veya sayfayı sürükleyin</span>
   </div>
 
   <button id="zoom-badge" class="zoom-badge" type="button" aria-label="Yakınlaştırmayı kapat">
@@ -71,6 +72,9 @@
     <div class="hud-center">
       <input id="page-slider" class="page-slider" type="range" min="0" max="277" value="0" step="1" aria-label="Sayfa seçici">
       <div id="page-indicator" class="page-indicator">Ön Kapak</div>
+      <form id="page-jump-form" class="page-jump-form" autocomplete="off">
+        <input id="page-jump-input" class="page-jump-input" type="text" inputmode="numeric" maxlength="3" placeholder="Sayfa" aria-label="Sayfa numarasına git">
+      </form>
     </div>
 
     <div class="hud-right">
@@ -85,15 +89,8 @@
     </div>
   </nav>
 
-  <div id="fallback-notice" class="fallback-notice">Çevrimdışı Okuyucu Modu</div>
-
-  <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
-  <script>
-    if (typeof window.St === 'undefined' || !window.St.PageFlip) {
-      document.write('<script src="https://unpkg.com/page-flip@2.0.7/dist/js/page-flip.browser.js"><\/script>');
-    }
-  </script>
   <script src="./assets/js/book-data.js"></script>
+  <script src="./assets/js/flip-engine.js"></script>
   <script src="./assets/js/app.js"></script>
 </body>
 </html>

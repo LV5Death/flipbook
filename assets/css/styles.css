@@ -1,4 +1,4 @@
-/* Toyotetsu Türkiye 25. Yıl Kitabı — StPageFlip Touchscreen Kiosk CSS (Chromium 79 Compatible) */
+/* Toyotetsu Türkiye 25. Yıl Kitabı — Self-Contained 3D Hardcover Flipbook CSS (Chromium 79+ & file:// UNC Safe) */
 
 * {
   box-sizing: border-box;
@@ -23,7 +23,6 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* Ambient studio pedestal glow */
 .studio-spotlight {
   position: fixed;
   top: 0;
@@ -33,16 +32,15 @@ body {
   pointer-events: none;
   background:
     radial-gradient(circle at 50% 12%, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 48%),
-    radial-gradient(ellipse at 50% 88%, rgba(230, 30, 42, 0.06) 0%, rgba(0, 0, 0, 0) 55%);
+    radial-gradient(ellipse at 50% 88%, rgba(230, 30, 42, 0.07) 0%, rgba(0, 0, 0, 0) 55%);
   z-index: 0;
 }
 
-/* Main interactive stage */
 .stage-viewport {
   position: fixed;
   top: 0;
   right: 0;
-  bottom: 68px;
+  bottom: 60px;
   left: 0;
   z-index: 1;
   display: flex;
@@ -50,6 +48,7 @@ body {
   justify-content: center;
   overflow: hidden;
   touch-action: none;
+  transition: left 0.22s ease;
 }
 
 .stage-viewport.is-zoomed {
@@ -81,26 +80,69 @@ body {
   justify-content: center;
 }
 
-/* Keep #book background completely transparent so closed covers have zero ghost rectangle */
-#book {
-  background: transparent;
-  margin: 0 auto;
+/* 3D FlipBook Engine Layout */
+.fb-stage {
+  position: relative;
+  perspective: 2600px;
+  -webkit-perspective: 2600px;
 }
 
-.book-page {
+.fb-book {
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  background-color: #ffffff;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
 }
 
-.book-page.is-cover,
-.book-page.is-endpaper {
+.fb-slot {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+  background-color: #ffffff;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.fb-slot-left {
+  left: 0;
+  width: 50%;
+  border-top-left-radius: 3px;
+  border-bottom-left-radius: 3px;
+}
+
+.fb-slot-right {
+  left: 50%;
+  width: 50%;
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+}
+
+.fb-stage.is-portrait .fb-slot-right {
+  left: 0;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.fb-slot.is-cover,
+.fb-slot.is-endpaper,
+.fb-face.is-cover,
+.fb-face.is-endpaper {
   background-color: #020016;
 }
 
-.page-img {
+.fb-slot.is-front-cover {
+  border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.fb-slot.is-back-cover {
+  border-radius: 6px 2px 2px 6px;
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.fb-img {
   width: 100%;
   height: 100%;
   display: block;
@@ -111,25 +153,8 @@ body {
   -webkit-user-select: none;
 }
 
-/* Placeholder shimmer while distant page hydrates */
-.book-page.is-loading::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: linear-gradient(120deg, #f3f4f8 25%, #e5e8f0 50%, #f3f4f8 75%);
-  pointer-events: none;
-}
-
-.book-page.is-cover.is-loading::before,
-.book-page.is-endpaper.is-loading::before {
-  background: #020016;
-}
-
-/* Realistic spine binding gutter shadows on open spreads */
-.page-gutter {
+/* Realistic spine gutter shading */
+.fb-gutter {
   position: absolute;
   top: 0;
   right: 0;
@@ -139,44 +164,137 @@ body {
   z-index: 2;
 }
 
-.book-page.is-left-page .page-gutter {
+.fb-gutter-left {
   background: linear-gradient(to left, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.08) 3.5%, rgba(0, 0, 0, 0) 9%);
 }
 
-.book-page.is-right-page .page-gutter {
+.fb-gutter-right {
   background: linear-gradient(to right, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.07) 3.5%, rgba(0, 0, 0, 0) 9%);
 }
 
-.book-page.is-front-cover .page-gutter {
-  box-shadow: inset 4px 0 12px rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+.fb-slot.is-front-cover .fb-gutter,
+.fb-face.is-front-cover .fb-gutter {
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0.25) 1.8%, rgba(255, 255, 255, 0.06) 3.2%, rgba(0, 0, 0, 0) 7%);
 }
 
-.book-page.is-back-cover .page-gutter {
-  box-shadow: inset -4px 0 12px rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+.fb-slot.is-back-cover .fb-gutter,
+.fb-face.is-back-cover .fb-gutter {
+  background: linear-gradient(to left, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0.25) 1.8%, rgba(255, 255, 255, 0.06) 3.2%, rgba(0, 0, 0, 0) 7%);
 }
 
-/* Cover onboarding touch pill */
+/* Subtle paper thickness stack edges on open spreads */
+.fb-edge-stack-left,
+.fb-edge-stack-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  pointer-events: none;
+  z-index: 3;
+  display: none;
+}
+
+.fb-slot.has-stack .fb-edge-stack-left,
+.fb-slot.has-stack .fb-edge-stack-right {
+  display: block;
+}
+
+.fb-edge-stack-left {
+  left: 0;
+  background: repeating-linear-gradient(to right, #d7dae2 0px, #d7dae2 1px, #f5f6f9 1px, #f5f6f9 2px);
+  opacity: 0.7;
+}
+
+.fb-edge-stack-right {
+  right: 0;
+  background: repeating-linear-gradient(to left, #d7dae2 0px, #d7dae2 1px, #f5f6f9 1px, #f5f6f9 2px);
+  opacity: 0.7;
+}
+
+.fb-under-shadow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.52);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Turning 3D Leaf */
+.fb-leaf {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: left center;
+  -webkit-transform-origin: left center;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  display: none;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.fb-face {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background-color: #ffffff;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.fb-face-front {
+  transform: rotateY(0deg);
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+}
+
+.fb-face-back {
+  transform: rotateY(180deg);
+  border-top-left-radius: 3px;
+  border-bottom-left-radius: 3px;
+}
+
+.fb-lighting {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Cover onboarding pill placed cleanly at top studio margin */
 .cover-hint {
   position: fixed;
-  bottom: 84px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 8;
   display: flex;
   align-items: center;
-  padding: 10px 20px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(12, 17, 30, 0.86);
+  background: rgba(12, 17, 30, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   color: #eef2fb;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.28s ease;
+  transition: opacity 0.26s ease;
 }
 
 .cover-hint.is-visible {
@@ -189,20 +307,20 @@ body {
   border-radius: 50%;
   background-color: #e61e2a;
   margin-right: 10px;
-  box-shadow: 0 0 10px rgba(230, 30, 42, 0.8);
+  box-shadow: 0 0 10px rgba(230, 30, 42, 0.85);
 }
 
-/* Floating side touch navigation buttons (56x56 touch target) */
+/* Side Navigation Buttons */
 .nav-arrow {
   position: fixed;
   top: 50%;
-  margin-top: -62px;
-  z-index: 12;
-  width: 56px;
-  height: 56px;
+  margin-top: -59px;
+  z-index: 14;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(13, 18, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(13, 18, 32, 0.78);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -210,12 +328,12 @@ body {
   cursor: pointer;
   outline: none;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transition: background-color 0.18s ease, transform 0.15s ease, opacity 0.2s ease;
+  transition: background-color 0.18s ease, transform 0.15s ease, opacity 0.2s ease, left 0.22s ease;
 }
 
 .nav-arrow:hover {
   background: rgba(230, 30, 42, 0.88);
-  border-color: rgba(255, 255, 255, 0.32);
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 .nav-arrow:active {
@@ -228,16 +346,16 @@ body {
 }
 
 .nav-arrow-prev {
-  left: 18px;
+  left: 14px;
 }
 
 .nav-arrow-next {
-  right: 18px;
+  right: 14px;
 }
 
 .nav-arrow svg {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.3;
@@ -245,10 +363,10 @@ body {
   stroke-linejoin: round;
 }
 
-/* Active zoom helper pill */
+/* Active Zoom Badge */
 .zoom-badge {
   position: fixed;
-  top: 18px;
+  top: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
@@ -269,19 +387,19 @@ body {
   display: flex;
 }
 
-/* Bottom Kiosk Control Bar */
+/* Bottom HUD Bar */
 .hud-bar {
   position: fixed;
   right: 0;
   bottom: 0;
   left: 0;
-  height: 68px;
+  height: 60px;
   z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
-  background: rgba(9, 13, 24, 0.92);
+  padding: 0 18px;
+  background: rgba(9, 13, 24, 0.93);
   border-top: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
 }
@@ -297,8 +415,9 @@ body {
   display: flex;
   align-items: center;
   flex: 1 1 auto;
-  max-width: 620px;
-  margin: 0 18px;
+  min-width: 0;
+  max-width: 680px;
+  margin: 0 16px;
 }
 
 .brand-pill {
@@ -328,12 +447,12 @@ body {
 
 .hud-btn {
   height: 44px;
-  padding: 0 15px;
+  padding: 0 16px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.07);
   color: #f3f5fa;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -364,22 +483,22 @@ body {
 }
 
 .hud-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  margin-right: 7px;
+  margin-right: 8px;
   flex-shrink: 0;
 }
 
-/* Range scrubber */
 .page-slider {
   -webkit-appearance: none;
   appearance: none;
   flex: 1 1 auto;
+  min-width: 60px;
   height: 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
@@ -411,12 +530,52 @@ body {
 }
 
 .page-indicator {
-  min-width: 124px;
+  min-width: 122px;
   text-align: right;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #e4e9f5;
   white-space: nowrap;
+  margin-right: 12px;
+}
+
+.page-jump-form {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.page-jump-input {
+  width: 76px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.page-jump-input:focus {
+  border-color: #e61e2a;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.page-jump-input::placeholder {
+  color: rgba(228, 233, 245, 0.55);
+  font-weight: 500;
+}
+
+/* Remove number spinner arrows cleanly */
+.page-jump-input::-webkit-outer-spin-button,
+.page-jump-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /* Table of Contents Drawer */
@@ -424,7 +583,7 @@ body {
   position: fixed;
   top: 0;
   right: 0;
-  bottom: 68px;
+  bottom: 60px;
   left: 0;
   z-index: 28;
   background: rgba(3, 5, 11, 0.62);
@@ -441,7 +600,7 @@ body {
 .toc-drawer {
   position: fixed;
   top: 16px;
-  bottom: 84px;
+  bottom: 72px;
   left: 20px;
   width: 420px;
   max-width: calc(100% - 40px);
@@ -474,19 +633,19 @@ body {
 }
 
 .toc-title {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   color: #ffffff;
 }
 
 .toc-close {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
 }
@@ -501,8 +660,8 @@ body {
 
 .toc-item {
   width: 100%;
-  min-height: 52px;
-  padding: 10px 14px;
+  min-height: 54px;
+  padding: 11px 16px;
   margin-bottom: 6px;
   border-radius: 10px;
   border: 1px solid transparent;
@@ -512,7 +671,7 @@ body {
   align-items: center;
   justify-content: space-between;
   text-align: left;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -531,40 +690,76 @@ body {
 
 .toc-item-label {
   padding-right: 12px;
-  line-height: 1.35;
+  line-height: 1.38;
 }
 
 .toc-item-badge {
   flex-shrink: 0;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #cfd7ea;
-  font-size: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #d6deef;
+  font-size: 13px;
   font-weight: 700;
 }
 
-/* Fallback reader mode banner (only shown if both CDNs are unreachable) */
-.fallback-notice {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  z-index: 25;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: rgba(12, 17, 30, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #b7c2da;
-  font-size: 12px;
-  display: none;
+@media (min-width: 981px) {
+  .cover-hint {
+    top: auto;
+    bottom: 72px;
+    left: 16px;
+    transform: none;
+    transition: opacity 0.26s ease, left 0.22s ease;
+  }
 }
 
-/* Responsive adjustments for Portrait StanbyME (1080x1920) & Mobile */
-@media (max-width: 980px) {
+@media (min-width: 1024px) {
+  .toc-drawer {
+    top: 0;
+    bottom: 60px;
+    left: 0;
+    width: 330px;
+    max-width: 330px;
+    border-radius: 0;
+    border-top: none;
+    border-left: none;
+    border-bottom: none;
+    transform: translateX(-100%);
+    opacity: 1;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .toc-drawer.is-open {
+    transform: translateX(0);
+  }
+
+  body.is-toc-docked .stage-viewport {
+    left: 330px;
+  }
+
+  body.is-toc-docked .nav-arrow-prev {
+    left: 344px;
+  }
+
+  body.is-toc-docked .cover-hint {
+    left: 346px;
+    max-width: 210px;
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  body.is-toc-docked .zoom-badge {
+    left: calc(50% + 165px);
+  }
+}
+
+@media (max-width: 1220px) {
   .brand-pill {
     display: none;
   }
+}
 
+@media (max-width: 1060px) {
   .hud-btn span {
     display: none;
   }
@@ -582,8 +777,13 @@ body {
   }
 
   .page-indicator {
-    min-width: 86px;
+    min-width: 88px;
     font-size: 13px;
+    margin-right: 8px;
+  }
+
+  .page-jump-input {
+    width: 58px;
   }
 
   .nav-arrow {
@@ -601,6 +801,10 @@ body {
 }
 
 @media (max-width: 600px) {
+  .page-jump-form {
+    display: none;
+  }
+
   .cover-hint {
     font-size: 12px;
     padding: 8px 14px;

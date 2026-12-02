@@ -1,6 +1,6 @@
-# Toyotetsu Türkiye — 25. Yıl Kitabı (İnteraktif Dokunmatik Flipbook)
+# Toyotetsu Türkiye — 25. Yıl Kitabı (İnteraktif 3D Dijital Flipbook)
 
-**Sonsuza Dek Parlayan Yıldız — Toyotetsu Türkiye 25 Yaşında** kitabının [StPageFlip (`page-flip@2.0.7`)](https://nodlik.github.io/StPageFlip/) altyapısıyla hazırlanmış, sert kapakları (ön kapak, iç kapaklar ve arka kapak) iç sayfalarla tam kitap akışında birleştirilmiş dokunmatik dijital kitap yayınıdır.
+**Sonsuza Dek Parlayan Yıldız — Toyotetsu Türkiye 25 Yaşında** kitabının tamamen kendi içinde çalışan (**self-contained**, harici CDN bağımlılığı olmayan) 3D sert kapaklı dijital kitap sürümüdür.
 
 ## Özellikler
 - **Tam Sert Kapaklı Kitap Deneyimi (278 Sayfa):**
@@ -9,28 +9,19 @@
   - Sayfalar `2–275`: Kitap iç sayfaları (`1–274`, sol/sağ karşılıklı sayfa hizası birebir korunmuştur)
   - Sayfa `276`: Arka İç Kapak
   - Sayfa `277`: Arka Kapak (tekil sert kapak)
-- **LG StanbyME (`27ART10AKPL` / webOS `6.4.2-31` / Chromium 79) Uyumlu:**
-  - ES2018 uyumlu saf JavaScript ve Chromium 79 uyumlu CSS ile sıfır derleme (no-build) statik yapı.
-  - Kayar pencereli akıllı görsel belleği sayesinde 278 sayfa aynı anda RAM'de tutulmaz; webOS dahili tarayıcısında akıcı dokunmatik performans sunar.
-  - Sürükleyerek sayfa çevirme, **İçindekiler** çekmecesi, sayfa kaydırıcı, **1.85x Yakınlaştır & Sürükle** ve **Tam Ekran** modu.
+- **Harici Bağımlılık Yok & Çevrimdışı Uyumlu:** Özel `FlipBookEngine` 3D sayfa çevirme motoru (`650 ms` yumuşak sayfa geçişi, tıklama ve sürükleme desteği) sayesinde hiçbir harici kütüphane/CDN gerektirmez.
+- **Varsayılan Açık İçindekiler Paneli:** Masaüstü ekranlarda (`>= 1024px`) sol kenarda kapatılabilir **İçindekiler** paneliyle açılır; ayrıca sayfa kaydırıcı, doğrudan sayfa numarası girişi (`1–274`), büyütülmüş dokunmatik/masaüstü kontrolleri, `1.85x` yakınlaştırma ve tam ekran modu sunar.
 
-## GitHub Pages'e Yükleme
-Bu klasör halihazırda `main` dalında commitlenmiş temiz bir Git deposudur. GitHub üzerinde yeni ve boş bir depo oluşturduktan sonra aşağıdaki komutları çalıştırın:
+## GitHub Pages'e Yeniden Yükleme (`LV5Death/flipbook`)
+Silinen repoyu yeniden yayınlamak için GitHub üzerinde **`flipbook`** adıyla yeni ve boş (**Public**, README/gitignore eklemeden) bir depo oluşturduktan sonra aşağıdaki komutları çalıştırın:
 
 ```powershell
 cd "C:\Users\gulec\Desktop\Workspaces\Toyotetsu\25. Yıl Kitabı Lansman Akışı\PDF Flipbook\toyotetsu-25-yil-flipbook"
-git remote add origin https://github.com/<KULLANICI_ADINIZ>/<DEPO_ADINIZ>.git
 git push -u origin main
 ```
 
-Ardından GitHub deponuzda **Settings -> Pages -> Build and deployment**:
+Ardından GitHub deponuzda **Settings → Pages → Build and deployment**:
 - **Source:** `Deploy from a branch`
-- **Branch:** `main` / `/ (root)` seçip kaydedin.
+- **Branch:** `main` / `/ (root)` seçip **Save** butonuna basın.
 
-Yayın adresi 1–2 dakika içinde `https://<KULLANICI_ADINIZ>.github.io/<DEPO_ADINIZ>/` adresinde aktif olacaktır.
-
-## LG StanbyME (`27ART10AKPL`) Dokunmatik Kiosk Kullanımı
-1. Cihazın web tarayıcısından GitHub Pages URL'sini açın.
-2. Sağ alt köşedeki **Tam Ekran** düğmesine dokunarak tarayıcı çubuklarını gizleyin.
-3. Sayfaları köşeden veya kenardan parmağınızla sürükleyerek, sağ/sol oklarla ya da alt çubuktaki **İçindekiler** menüsünden gezinebilirsiniz.
-4. Küçük yazıları okumak için **Yakınlaştır** düğmesine dokunup sayfayı parmağınızla kaydırabilirsiniz.
+Yayın adresi ~1 dakika içinde yeniden **https://lv5death.github.io/flipbook/** adresinde aktif olacaktır.

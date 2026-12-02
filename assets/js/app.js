@@ -1,4 +1,4 @@
-/* Toyotetsu Türkiye 25. Yıl Kitabı — StPageFlip Kiosk Controller (Strict ES2018 for Chromium 79) */
+/* Toyotetsu Türkiye 25. Yıl Kitabı — Self-Contained Corporate Flipbook Controller (ES2018, file:// UNC Safe) */
 (function () {
   'use strict';
 
@@ -7,12 +7,6 @@
   var LAST_INDEX = TOTAL_PAGES - 1;
   var PAGE_RATIO = DATA.pageWidth / DATA.pageHeight; // 6 / 7
   var ZOOM_SCALE = 1.85;
-
-  // Always keep cover, opening spreads, and closing spreads warm in memory
-  var PINNED_PAGES = {
-    0: true, 1: true, 2: true, 3: true, 4: true,
-    274: true, 275: true, 276: true, 277: true
-  };
 
   var stageViewport = document.getElementById('stage-viewport');
   var zoomLayer = document.getElementById('zoom-layer');
@@ -30,15 +24,16 @@
   var tocList = document.getElementById('toc-list');
   var pageSlider = document.getElementById('page-slider');
   var pageIndicator = document.getElementById('page-indicator');
+  var pageJumpForm = document.getElementById('page-jump-form');
+  var pageJumpInput = document.getElementById('page-jump-input');
   var btnZoom = document.getElementById('btn-zoom');
   var btnFullscreen = document.getElementById('btn-fullscreen');
-  var fallbackNotice = document.getElementById('fallback-notice');
 
-  var pageNodes = [];
-  var pageImgs = [];
-  var pageFlip = null;
-  var useFallbackReader = false;
+  var engine = null;
   var currentIndex = 0;
+  var currentPageW = 480;
+  var currentPageH = 560;
+  var currentPortrait = false;
   var isZoomed = false;
   var panX = 0;
   var panY = 0;
@@ -47,11 +42,9 @@
   var panStartY = 0;
   var panOriginX = 0;
   var panOriginY = 0;
-  var resizeTimer = null;
   var isSliding = false;
-  var currentPageW = 480;
-  var currentPageH = 560;
-  var currentPortrait = false;
+  var resizeTimer = null;
+  var tocOpen = false;
 
   function pad3(num) {
     var s = String(num);
@@ -66,15 +59,20 @@
   }
 
   function isPortraitViewport() {
-    return window.innerWidth < window.innerHeight * 0.95;
+    return window.innerWidth < window.innerHeight * 0.88;
+  }
+
+  function isDockedTocMode() {
+    return window.innerWidth >= 1024;
   }
 
   function computeStageDimensions() {
     var portrait = isPortraitViewport();
-    var vw = window.innerWidth;
-    var vh = window.innerHeight - 68; // reserve bottom HUD bar
-    var sideMargin = portrait ? 28 : 168;
-    var vertMargin = portrait ? 32 : 42;
+    var dockedOffset = (tocOpen && isDockedTocMode()) ? 330 : 0;
+    var vw = window.innerWidth - dockedOffset;
+    var vh = window.innerHeight - 60;
+    var sideMargin = portrait ? 16 : 152;
+    var vertMargin = portrait ? 12 : 8;
     var availW = Math.max(240, vw - sideMargin);
     var availH = Math.max(280, vh - vertMargin);
 
@@ -87,7 +85,6 @@
         pageW = pageH * PAGE_RATIO;
       }
     } else {
-      // Landscape 2-page spread width = 2 * pageW
       pageW = availW / 2;
       pageH = pageW / PAGE_RATIO;
       if (pageH > availH) {
@@ -115,137 +112,6 @@
     bookFrame.style.height = dims.frameH + 'px';
   }
 
-  function buildPageElements() {
-    var frag = document.createDocumentFragment();
-    var i;
-    for (i = 0; i < TOTAL_PAGES; i++) {
-      var pageDiv = document.createElement('div');
-      var cls = 'book-page is-loading';
-      if (i === 0) {
-        cls += ' is-cover is-front-cover';
-      } else if (i === LAST_INDEX) {
-        cls += ' is-cover is-back-cover';
-      } else if (i === 1 || i === LAST_INDEX - 1) {
-        cls += ' is-endpaper';
-      }
-
-      if (i > 0 && i < LAST_INDEX) {
-        cls += (i % 2 === 1) ? ' is-left-page' : ' is-right-page';
-      }
-
-      pageDiv.className = cls;
-      if (i === 0 || i === LAST_INDEX) {
-        pageDiv.setAttribute('data-density', 'hard');
-      } else {
-        pageDiv.setAttribute('data-density', 'soft');
-      }
-
-      var img = document.createElement('img');
-      img.className = 'page-img';
-      img.setAttribute('draggable', 'false');
-      img.setAttribute('data-src', pageImageUrl(i));
-      if (i === 0) {
-        img.alt = 'Toyotetsu Türkiye 25. Yıl Kitabı — Ön Kapak';
-      } else if (i === LAST_INDEX) {
-        img.alt = 'Toyotetsu Türkiye 25. Yıl Kitabı — Arka Kapak';
-      } else if (i === 1 || i === LAST_INDEX - 1) {
-        img.alt = 'İç Kapak';
-      } else {
-        img.alt = 'Sayfa ' + (i - 1);
-      }
-
-      (function (wrapNode, imageNode) {
-        imageNode.addEventListener('load', function () {
-          wrapNode.classList.remove('is-loading');
-        });
-      })(pageDiv, img);
-
-      var gutter = document.createElement('div');
-      gutter.className = 'page-gutter';
-
-      pageDiv.appendChild(img);
-      pageDiv.appendChild(gutter);
-      frag.appendChild(pageDiv);
-
-      pageNodes.push(pageDiv);
-      pageImgs.push(img);
-    }
-    bookEl.appendChild(frag);
-  }
-
-  function hydrateWindow(centerIdx, waitIndices, onReady) {
-    var keepMin = Math.max(0, centerIdx - 14);
-    var keepMax = Math.min(LAST_INDEX, centerIdx + 16);
-    var loadMin = Math.max(0, centerIdx - 6);
-    var loadMax = Math.min(LAST_INDEX, centerIdx + 8);
-    var i;
-
-    for (i = 0; i < TOTAL_PAGES; i++) {
-      var img = pageImgs[i];
-      var shouldKeep = PINNED_PAGES[i] || (i >= keepMin && i <= keepMax);
-      var shouldLoad = PINNED_PAGES[i] || (i >= loadMin && i <= loadMax);
-
-      if (shouldLoad) {
-        if (!img.getAttribute('src')) {
-          img.setAttribute('src', img.getAttribute('data-src'));
-        }
-      } else if (!shouldKeep) {
-        if (img.getAttribute('src')) {
-          img.removeAttribute('src');
-          pageNodes[i].classList.add('is-loading');
-        }
-      }
-    }
-
-    if (!onReady) {
-      return;
-    }
-
-    var targets = waitIndices || [centerIdx];
-    var pending = 0;
-    var finished = false;
-
-    function done() {
-      if (finished) {
-        return;
-      }
-      finished = true;
-      onReady();
-    }
-
-    for (i = 0; i < targets.length; i++) {
-      var idx = targets[i];
-      if (idx < 0 || idx > LAST_INDEX) {
-        continue;
-      }
-      var targetImg = pageImgs[idx];
-      if (!targetImg.getAttribute('src')) {
-        targetImg.setAttribute('src', targetImg.getAttribute('data-src'));
-      }
-      if (!targetImg.complete || targetImg.naturalWidth === 0) {
-        pending++;
-        (function (el) {
-          var onStep = function () {
-            el.removeEventListener('load', onStep);
-            el.removeEventListener('error', onStep);
-            pending--;
-            if (pending <= 0) {
-              done();
-            }
-          };
-          el.addEventListener('load', onStep);
-          el.addEventListener('error', onStep);
-        })(targetImg);
-      }
-    }
-
-    if (pending === 0) {
-      done();
-    } else {
-      window.setTimeout(done, 250);
-    }
-  }
-
   function formatPageIndicator(idx) {
     if (idx <= 0) {
       return 'Ön Kapak';
@@ -263,7 +129,6 @@
       return 'Sayfa ' + (idx - 1) + ' / ' + DATA.printedPages;
     }
 
-    // Landscape spread pairs: (1,2), (3,4), ..., (275,276)
     var leftIdx = (idx % 2 === 1) ? idx : idx - 1;
     var rightIdx = leftIdx + 1;
     if (leftIdx <= 1) {
@@ -308,7 +173,7 @@
       coverHint.classList.remove('is-visible');
     }
 
-    if (idx >= LAST_INDEX || (!currentPortrait && idx >= LAST_INDEX)) {
+    if (idx >= LAST_INDEX) {
       btnNext.classList.add('is-hidden');
     } else {
       btnNext.classList.remove('is-hidden');
@@ -338,11 +203,12 @@
   }
 
   function clampPan(x, y) {
-    var maxX = Math.max(120, Math.round(currentPageW * 0.72));
+    var maxX = Math.max(140, Math.round(currentPageW * 0.78));
     var maxY = Math.max(120, Math.round(currentPageH * 0.48));
-    var cx = Math.max(-maxX, Math.min(maxX, x));
-    var cy = Math.max(-maxY, Math.min(maxY, y));
-    return { x: cx, y: cy };
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y))
+    };
   }
 
   function renderZoomTransform() {
@@ -380,7 +246,6 @@
       stageViewport.classList.remove('is-panning');
     }
 
-    // Intercept mouse/touch events in capture phase when zoomed so StPageFlip does not flip while panning
     stageViewport.addEventListener('mousedown', function (e) {
       if (!isZoomed) {
         return;
@@ -423,17 +288,42 @@
     window.addEventListener('touchend', function () {
       endPan();
     }, true);
+
+    stageViewport.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      setZoom(!isZoomed);
+    });
   }
 
-  function openToc(open) {
-    if (open) {
-      tocBackdrop.classList.add('is-open');
+  function refreshLayout() {
+    var dims = computeStageDimensions();
+    applyFrameBounds(dims);
+    if (engine) {
+      engine.resize(dims.pageW, dims.pageH, dims.portrait);
+      updateUI(engine.getCurrentPageIndex());
+    }
+  }
+
+  function openToc(open, skipResize) {
+    tocOpen = Boolean(open);
+    if (tocOpen) {
       tocDrawer.classList.add('is-open');
       btnToc.classList.add('is-active');
+      if (isDockedTocMode()) {
+        document.body.classList.add('is-toc-docked');
+        tocBackdrop.classList.remove('is-open');
+      } else {
+        document.body.classList.remove('is-toc-docked');
+        tocBackdrop.classList.add('is-open');
+      }
     } else {
-      tocBackdrop.classList.remove('is-open');
       tocDrawer.classList.remove('is-open');
+      tocBackdrop.classList.remove('is-open');
       btnToc.classList.remove('is-active');
+      document.body.classList.remove('is-toc-docked');
+    }
+    if (!skipResize) {
+      refreshLayout();
     }
   }
 
@@ -459,7 +349,9 @@
       btn.appendChild(badge);
       (function (targetIdx) {
         btn.addEventListener('click', function () {
-          openToc(false);
+          if (!isDockedTocMode()) {
+            openToc(false);
+          }
           navigateToPage(targetIdx);
         });
       })(ch.flipIndex);
@@ -469,114 +361,52 @@
     tocList.appendChild(frag);
   }
 
-  function renderFallbackSpread(idx) {
-    var leftIdx, rightIdx;
-    var i;
-    for (i = 0; i < TOTAL_PAGES; i++) {
-      pageNodes[i].style.display = 'none';
-      pageNodes[i].style.width = currentPageW + 'px';
-      pageNodes[i].style.height = currentPageH + 'px';
-      pageNodes[i].style.position = 'relative';
-    }
-    if (currentPortrait || idx === 0 || idx === LAST_INDEX) {
-      pageNodes[idx].style.display = 'block';
-      bookEl.style.width = currentPageW + 'px';
-      bookEl.style.height = currentPageH + 'px';
-      bookEl.style.display = 'flex';
-      bookEl.style.justifyContent = 'center';
-    } else {
-      leftIdx = (idx % 2 === 1) ? idx : idx - 1;
-      rightIdx = leftIdx + 1;
-      pageNodes[leftIdx].style.display = 'block';
-      if (rightIdx <= LAST_INDEX) {
-        pageNodes[rightIdx].style.display = 'block';
-      }
-      bookEl.style.width = (currentPageW * 2) + 'px';
-      bookEl.style.height = currentPageH + 'px';
-      bookEl.style.display = 'flex';
-    }
-    hydrateWindow(idx);
-    updateUI(idx);
-  }
-
   function navigateToPage(targetIdx) {
     var idx = Math.max(0, Math.min(LAST_INDEX, targetIdx));
     if (isZoomed) {
       setZoom(false);
     }
-
-    if (useFallbackReader) {
-      renderFallbackSpread(idx);
-      return;
+    if (engine) {
+      engine.goToPage(idx, true);
     }
-    if (!pageFlip) {
-      return;
-    }
-
-    var waitList = [idx - 1, idx, idx + 1, idx + 2];
-    hydrateWindow(idx, waitList, function () {
-      var delta = Math.abs(idx - currentIndex);
-      if (delta <= 6 && typeof pageFlip.flip === 'function') {
-        pageFlip.flip(idx);
-      } else {
-        pageFlip.turnToPage(idx);
-        updateUI(idx);
-      }
-    });
   }
 
   function stepNext() {
     if (isZoomed) {
       setZoom(false);
     }
-    if (useFallbackReader) {
-      var nextIdx = (currentPortrait || currentIndex === 0) ? currentIndex + 1 : currentIndex + 2;
-      renderFallbackSpread(Math.min(LAST_INDEX, nextIdx));
-      return;
+    if (engine) {
+      engine.flipNext();
     }
-    if (!pageFlip) {
-      return;
-    }
-    var target = Math.min(LAST_INDEX, currentIndex + (currentPortrait ? 1 : 2));
-    hydrateWindow(target, [target - 1, target, target + 1], function () {
-      pageFlip.flipNext();
-    });
   }
 
   function stepPrev() {
     if (isZoomed) {
       setZoom(false);
     }
-    if (useFallbackReader) {
-      var prevIdx = (currentPortrait || currentIndex <= 1) ? currentIndex - 1 : currentIndex - 2;
-      renderFallbackSpread(Math.max(0, prevIdx));
-      return;
+    if (engine) {
+      engine.flipPrev();
     }
-    if (!pageFlip) {
-      return;
-    }
-    var target = Math.max(0, currentIndex - (currentPortrait ? 1 : 2));
-    hydrateWindow(target, [target - 1, target, target + 1], function () {
-      pageFlip.flipPrev();
-    });
   }
 
   function toggleFullscreen() {
-    var docEl = document.documentElement;
-    var isFull = document.fullscreenElement || document.webkitFullscreenElement;
-    if (!isFull) {
-      if (docEl.requestFullscreen) {
-        docEl.requestFullscreen();
-      } else if (docEl.webkitRequestFullscreen) {
-        docEl.webkitRequestFullscreen();
+    try {
+      var docEl = document.documentElement;
+      var isFull = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!isFull) {
+        if (docEl.requestFullscreen) {
+          docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) {
+          docEl.webkitRequestFullscreen();
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
       }
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      } else if (document.webkitExitFullscreen) {
-        document.webkitExitFullscreen();
-      }
-    }
+    } catch (e) {}
   }
 
   function syncFullscreenButton() {
@@ -588,76 +418,18 @@
     }
   }
 
-  function initStPageFlip() {
-    var dims = computeStageDimensions();
-    applyFrameBounds(dims);
-    hydrateWindow(0);
-
-    if (typeof window.St === 'undefined' || !window.St.PageFlip) {
-      useFallbackReader = true;
-      fallbackNotice.style.display = 'block';
-      renderFallbackSpread(0);
-      return;
-    }
-
-    pageFlip = new window.St.PageFlip(bookEl, {
-      width: 1200,
-      height: 1400,
-      size: 'stretch',
-      minWidth: 240,
-      maxWidth: 1600,
-      minHeight: 280,
-      maxHeight: 1866,
-      maxShadowOpacity: 0.55,
-      drawShadow: true,
-      showCover: true,
-      mobileScrollSupport: false,
-      useMouseEvents: true,
-      swipeDistance: 24,
-      usePortrait: true,
-      autoSize: true,
-      flippingTime: 680,
-      startPage: 0
-    });
-
-    pageFlip.on('init', function () {
-      var idx = pageFlip.getCurrentPageIndex();
-      hydrateWindow(idx);
-      updateUI(idx);
-    });
-
-    pageFlip.on('flip', function (e) {
-      var idx = (e && typeof e.data === 'number') ? e.data : pageFlip.getCurrentPageIndex();
-      if (isZoomed) {
-        setZoom(false);
-      }
-      hydrateWindow(idx);
-      updateUI(idx);
-    });
-
-    pageFlip.on('changeState', function (e) {
-      if (e && e.data === 'flipping') {
-        coverHint.classList.remove('is-visible');
-      }
-    });
-
-    pageFlip.on('changeOrientation', function () {
-      updateUI(pageFlip.getCurrentPageIndex());
-    });
-
-    pageFlip.loadFromHTML(pageNodes);
-  }
-
   function bindControls() {
     btnPrev.addEventListener('click', stepPrev);
     btnNext.addEventListener('click', stepNext);
     btnCover.addEventListener('click', function () {
-      openToc(false);
+      if (!isDockedTocMode()) {
+        openToc(false);
+      }
       navigateToPage(0);
     });
 
     btnToc.addEventListener('click', function () {
-      openToc(!tocDrawer.classList.contains('is-open'));
+      openToc(!tocOpen);
     });
     btnTocClose.addEventListener('click', function () {
       openToc(false);
@@ -689,11 +461,34 @@
       navigateToPage(val);
     });
 
+    pageJumpForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cleaned = pageJumpInput.value.replace(/[^0-9]/g, '');
+      var raw = parseInt(cleaned, 10);
+      if (!isNaN(raw)) {
+        var clampedBookPage = Math.max(1, Math.min(DATA.printedPages, raw));
+        navigateToPage(clampedBookPage + 1);
+      }
+      pageJumpInput.value = '';
+      pageJumpInput.blur();
+    });
+
     document.addEventListener('keydown', function (e) {
+      var activeTag = document.activeElement && document.activeElement.tagName ? document.activeElement.tagName.toLowerCase() : '';
+      if (activeTag === 'input') {
+        if (e.key === 'Escape' || e.keyCode === 27) {
+          pageJumpInput.blur();
+        }
+        return;
+      }
       if (e.key === 'ArrowRight' || e.keyCode === 39) {
         stepNext();
       } else if (e.key === 'ArrowLeft' || e.keyCode === 37) {
         stepPrev();
+      } else if (e.key === 'Home' || e.keyCode === 36) {
+        navigateToPage(0);
+      } else if (e.key === 'End' || e.keyCode === 35) {
+        navigateToPage(LAST_INDEX);
       } else if (e.key === 'Escape' || e.keyCode === 27) {
         openToc(false);
         if (isZoomed) {
@@ -707,20 +502,15 @@
         window.clearTimeout(resizeTimer);
       }
       resizeTimer = window.setTimeout(function () {
-        var dims = computeStageDimensions();
-        applyFrameBounds(dims);
-        if (useFallbackReader) {
-          renderFallbackSpread(currentIndex);
-        } else if (pageFlip && typeof pageFlip.update === 'function') {
-          pageFlip.update();
-          updateUI(pageFlip.getCurrentPageIndex());
-        }
-      }, 150);
+        openToc(tocOpen, true);
+        refreshLayout();
+      }, 120);
     });
 
-    // Kiosk hygiene: prevent native image drag & long-press context menu
     document.addEventListener('contextmenu', function (e) {
-      e.preventDefault();
+      if (e.target !== pageJumpInput) {
+        e.preventDefault();
+      }
     });
     document.addEventListener('dragstart', function (e) {
       e.preventDefault();
@@ -728,27 +518,32 @@
   }
 
   function boot() {
-    buildPageElements();
     buildTocDrawer();
     bindZoomPanEvents();
     bindControls();
 
-    // Wait briefly if unpkg fallback script is still initializing
-    if (typeof window.St !== 'undefined' && window.St.PageFlip) {
-      initStPageFlip();
-    } else {
-      var checks = 0;
-      var poll = window.setInterval(function () {
-        checks++;
-        if (typeof window.St !== 'undefined' && window.St.PageFlip) {
-          window.clearInterval(poll);
-          initStPageFlip();
-        } else if (checks >= 25) {
-          window.clearInterval(poll);
-          initStPageFlip();
-        }
-      }, 160);
-    }
+    // Open İçindekiler by default on desktop (>= 1024px) before measuring stage
+    openToc(isDockedTocMode(), true);
+    var dims = computeStageDimensions();
+    applyFrameBounds(dims);
+
+    engine = new window.FlipBookEngine(bookEl, {
+      totalPages: TOTAL_PAGES,
+      pageWidth: dims.pageW,
+      pageHeight: dims.pageH,
+      portrait: dims.portrait,
+      pageUrl: pageImageUrl
+    });
+
+    engine.on('flip', function (e) {
+      var idx = (e && typeof e.data === 'number') ? e.data : engine.getCurrentPageIndex();
+      if (isZoomed) {
+        setZoom(false);
+      }
+      updateUI(idx);
+    });
+
+    updateUI(0);
   }
 
   if (document.readyState === 'loading') {
