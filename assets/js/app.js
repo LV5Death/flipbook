@@ -10,10 +10,10 @@
   var IDLE_RESET_MS = (function () {
     var m = /[?&]idle=(\d+)/.exec(window.location.search || '');
     if (m && m[1]) {
-      var secs = Math.max(1, parseInt(m[1], 10) || 300);
+      var secs = Math.max(1, parseInt(m[1], 10) || 120);
       return secs * 1000;
     }
-    return 5 * 60 * 1000;
+    return 120 * 1000;
   })();
 
   var stageViewport = document.getElementById('stage-viewport');
